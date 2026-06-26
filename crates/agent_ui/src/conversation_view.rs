@@ -1866,6 +1866,32 @@ impl ConversationView {
         }));
     }
 
+    fn cancel_authentication(&mut self, cx: &mut Context<Self>) {
+        self.auth_task.take();
+        if let Some(ConnectedServerState {
+            auth_state:
+                AuthState::Unauthenticated {
+                    pending_auth_method,
+                    ..
+                },
+            ..
+        }) = self.as_connected_mut()
+        {
+            pending_auth_method.take();
+            cx.notify();
+        }
+    }
+
+    fn retry_authentication(
+        &mut self,
+        method: acp::AuthMethodId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cancel_authentication(cx);
+        self.authenticate(method, window, cx);
+    }
+
     fn load_subagent_session(
         &mut self,
         subagent_id: acp::SessionId,
@@ -2127,16 +2153,23 @@ impl ConversationView {
             )
         };
 
-        if pending_auth_method.is_some() {
+        if let Some(pending_auth_method) = pending_auth_method {
+            let method_id = pending_auth_method.0.clone();
             return Callout::new()
                 .icon(IconName::Info)
                 .title(format!("Authenticating to {}…", agent_display_name))
+                .description("Complete sign-in in your browser, then return here.")
                 .actions_slot(
-                    Icon::new(IconName::ArrowCircle)
-                        .size(IconSize::Small)
-                        .color(Color::Muted)
-                        .with_rotate_animation(2)
-                        .into_any_element(),
+                    Button::new("retry-auth", "Retry")
+                        .style(ButtonStyle::Outlined)
+                        .label_size(LabelSize::Small)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.retry_authentication(
+                                acp::AuthMethodId::new(method_id.clone()),
+                                window,
+                                cx,
+                            );
+                        })),
                 )
                 .into_any_element();
         }

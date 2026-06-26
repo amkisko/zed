@@ -350,7 +350,7 @@ enum State {
     Idle,
     Waiting,
     AuthRequired { server_id: ContextServerId },
-    Authenticating { _server_id: ContextServerId },
+    Authenticating { server_id: ContextServerId },
     Error(SharedString),
 }
 
@@ -362,6 +362,7 @@ pub struct ConfigureContextServerModal {
     original_server_id: Option<ContextServerId>,
     scroll_handle: ScrollHandle,
     _auth_subscription: Option<Subscription>,
+    _store_observer: Option<Subscription>,
 }
 
 impl ConfigureContextServerModal {
@@ -486,6 +487,7 @@ impl ConfigureContextServerModal {
                     ),
                     scroll_handle: ScrollHandle::new(),
                     _auth_subscription: None,
+                    _store_observer: None,
                 })
             })
         })
@@ -587,8 +589,11 @@ impl ConfigureContextServerModal {
         });
 
         self.state = State::Authenticating {
-            _server_id: server_id.clone(),
+            server_id: server_id.clone(),
         };
+        self._store_observer = Some(cx.observe(&self.context_server_store, |_, _, cx| {
+            cx.notify();
+        }));
 
         self._auth_subscription = Some(cx.subscribe(
             &self.context_server_store,
@@ -599,12 +604,14 @@ impl ConfigureContextServerModal {
                 match &event.status {
                     ContextServerStatus::Running => {
                         this._auth_subscription = None;
+                        this._store_observer = None;
                         this.state = State::Idle;
                         this.show_configured_context_server_toast(event.server_id.clone(), cx);
                         cx.emit(DismissEvent);
                     }
                     ContextServerStatus::AuthRequired => {
                         this._auth_subscription = None;
+                        this._store_observer = None;
                         this.state = State::AuthRequired {
                             server_id: event.server_id.clone(),
                         };
@@ -612,6 +619,7 @@ impl ConfigureContextServerModal {
                     }
                     ContextServerStatus::Error(error) => {
                         this._auth_subscription = None;
+                        this._store_observer = None;
                         this.set_error(error.clone(), cx);
                     }
                     ContextServerStatus::Authenticating
@@ -944,6 +952,24 @@ impl ConfigureContextServerModal {
             )
     }
 
+    fn render_authenticating(
+        &self,
+        server_id: &ContextServerId,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let authorization_url = self
+            .context_server_store
+            .read(cx)
+            .oauth_authorization_url(server_id);
+
+        super::render_oauth_authorization_actions(
+            server_id.clone(),
+            self.context_server_store.clone(),
+            authorization_url,
+            cx,
+        )
+    }
+
     fn render_modal_error(error: SharedString) -> Div {
         h_flex()
             .h_8()
@@ -1003,8 +1029,8 @@ impl Render for ConfigureContextServerModal {
                                             State::AuthRequired { server_id } => {
                                                 self.render_auth_required(&server_id.clone(), cx)
                                             }
-                                            State::Authenticating { .. } => {
-                                                self.render_loading("Authenticating…")
+                                            State::Authenticating { server_id } => {
+                                                self.render_authenticating(server_id, cx)
                                             }
                                             State::Error(error) => {
                                                 Self::render_modal_error(error.clone())

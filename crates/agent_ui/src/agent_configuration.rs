@@ -16,8 +16,8 @@ use extension::ExtensionManifest;
 use extension_host::ExtensionStore;
 use fs::Fs;
 use gpui::{
-    Action, Anchor, AnyView, App, AsyncWindowContext, Entity, EventEmitter, FocusHandle, Focusable,
-    ScrollHandle, Subscription, Task, TaskExt, WeakEntity,
+    Action, Anchor, AnyView, App, AsyncWindowContext, ClipboardItem, Entity, EventEmitter,
+    FocusHandle, Focusable, ScrollHandle, SharedString, Subscription, Task, TaskExt, WeakEntity,
 };
 use itertools::Itertools;
 use language::LanguageRegistry;
@@ -901,20 +901,17 @@ impl AgentConfiguration {
                     .into_any_element(),
             )
         } else if authenticating {
+            let authorization_url = context_server_store
+                .read(cx)
+                .oauth_authorization_url(&context_server_id);
             Some(
-                h_flex()
-                    .mt_1()
-                    .pr_4()
-                    .min_w_0()
-                    .w_full()
-                    .gap_2()
-                    .child(div().size_3().flex_shrink_0())
-                    .child(
-                        Label::new("Authenticating…")
-                            .color(Color::Muted)
-                            .size(LabelSize::Small),
-                    )
-                    .into_any_element(),
+                render_oauth_authorization_actions(
+                    context_server_id.clone(),
+                    context_server_store.clone(),
+                    authorization_url,
+                    cx,
+                )
+                .into_any_element(),
             )
         } else {
             None
@@ -1518,4 +1515,105 @@ fn is_removable_provider(provider_id: &LanguageModelProviderId, cx: &App) -> boo
     AllLanguageModelSettings::get_global(cx)
         .openai_compatible
         .contains_key(provider_id.0.as_ref())
+}
+
+pub(crate) fn render_oauth_authorization_actions(
+    context_server_id: ContextServerId,
+    context_server_store: Entity<ContextServerStore>,
+    authorization_url: Option<SharedString>,
+    cx: &App,
+) -> Div {
+    let status_label = if authorization_url.is_some() {
+        "Waiting for authorization in your browser…"
+    } else {
+        "Preparing authorization…"
+    };
+
+    h_flex()
+        .mt_1()
+        .py_1()
+        .min_w_0()
+        .w_full()
+        .gap_2()
+        .justify_between()
+        .child(
+            h_flex()
+                .pr_4()
+                .min_w_0()
+                .w_full()
+                .gap_2()
+                .child(
+                    Icon::new(IconName::Info)
+                        .size(IconSize::XSmall)
+                        .color(Color::Muted),
+                )
+                .child(
+                    Label::new(status_label)
+                        .color(Color::Muted)
+                        .size(LabelSize::Small),
+                ),
+        )
+        .when_some(authorization_url, |this, authorization_url| {
+            let copied = cx
+                .read_from_clipboard()
+                .and_then(|item| item.text())
+                .is_some_and(|text| text == authorization_url);
+
+            this.child(
+                h_flex()
+                    .gap_1()
+                    .flex_shrink_0()
+                    .child(
+                        Button::new("open-oauth-browser", "Open in Browser")
+                            .style(ButtonStyle::Outlined)
+                            .label_size(LabelSize::Small)
+                            .on_click({
+                                let context_server_id = context_server_id.clone();
+                                let context_server_store = context_server_store.clone();
+                                move |_event, _window, cx| {
+                                    context_server_store.update(cx, |store, cx| {
+                                        store
+                                            .open_oauth_authorization_url(&context_server_id, cx)
+                                            .log_err();
+                                    });
+                                }
+                            }),
+                    )
+                    .child(
+                        Button::new("copy-oauth-link", if copied { "Copied!" } else { "Copy Link" })
+                            .style(ButtonStyle::Outlined)
+                            .label_size(LabelSize::Small)
+                            .on_click({
+                                let authorization_url = authorization_url.clone();
+                                move |_event, window, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        authorization_url.to_string(),
+                                    ));
+                                    window.refresh();
+                                }
+                            }),
+                    )
+                    .child(
+                        Button::new("retry-oauth", "Retry")
+                            .style(ButtonStyle::Outlined)
+                            .label_size(LabelSize::Small)
+                            .on_click({
+                                let context_server_id = context_server_id.clone();
+                                let context_server_store = context_server_store.clone();
+                                move |_event, _window, cx| {
+                                    context_server_store.update(cx, |store, cx| {
+                                        if store
+                                            .cancel_oauth_authentication(&context_server_id, cx)
+                                            .is_ok()
+                                        {
+                                            store
+                                                .authenticate_server(&context_server_id, cx)
+                                                .log_err();
+                                        }
+                                    });
+                                }
+                            }),
+                    ),
+            )
+        })
 }

@@ -14,7 +14,8 @@ use credentials_provider::CredentialsProvider;
 use futures::future::Either;
 use futures::{FutureExt as _, StreamExt as _, future::join_all};
 use gpui::{
-    App, AsyncApp, Context, Entity, EventEmitter, Subscription, Task, TaskExt, WeakEntity, actions,
+    App, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task, TaskExt,
+    WeakEntity, actions,
 };
 use http_client::HttpClient;
 use itertools::Itertools;
@@ -100,11 +101,13 @@ enum ContextServerState {
         configuration: Arc<ContextServerConfiguration>,
         discovery: Arc<OAuthDiscovery>,
     },
-    /// The OAuth browser flow is in progress. The user has been redirected
-    /// to the authorization server and we're waiting for the callback.
+    /// The OAuth browser flow is in progress. The user should open the
+    /// authorization URL in a browser; we're waiting for the callback.
     Authenticating {
         server: Arc<ContextServer>,
         configuration: Arc<ContextServerConfiguration>,
+        discovery: Arc<OAuthDiscovery>,
+        authorization_url: SharedString,
         _task: Task<()>,
     },
 }
@@ -1001,6 +1004,7 @@ impl ContextServerStore {
 
         let task = cx.spawn({
             let id = id.clone();
+            let discovery = discovery.clone();
             let server = server.clone();
             let configuration = configuration.clone();
             async move |this, cx| {
@@ -1038,7 +1042,55 @@ impl ContextServerStore {
             ContextServerState::Authenticating {
                 server,
                 configuration,
+                discovery,
+                authorization_url: SharedString::default(),
                 _task: task,
+            },
+            cx,
+        );
+
+        Ok(())
+    }
+
+    pub fn oauth_authorization_url(&self, id: &ContextServerId) -> Option<SharedString> {
+        match self.servers.get(id)? {
+            ContextServerState::Authenticating {
+                authorization_url, ..
+            } if !authorization_url.is_empty() => Some(authorization_url.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn open_oauth_authorization_url(&self, id: &ContextServerId, cx: &mut App) -> Result<()> {
+        let authorization_url = self
+            .oauth_authorization_url(id)
+            .context("OAuth authorization URL is not available")?;
+        cx.open_url(authorization_url.as_ref());
+        Ok(())
+    }
+
+    pub fn cancel_oauth_authentication(
+        &mut self,
+        id: &ContextServerId,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
+        let state = self.servers.get(id).context("Context server not found")?;
+        let ContextServerState::Authenticating {
+            server,
+            configuration,
+            discovery,
+            ..
+        } = state
+        else {
+            anyhow::bail!("Server is not authenticating");
+        };
+
+        self.update_server_state(
+            id.clone(),
+            ContextServerState::AuthRequired {
+                server: server.clone(),
+                configuration: configuration.clone(),
+                discovery: discovery.clone(),
             },
             cx,
         );
@@ -1088,8 +1140,22 @@ impl ContextServerStore {
             &pkce,
             &state_param,
         );
+        let authorization_url = SharedString::from(auth_url.as_str());
 
-        cx.update(|cx| cx.open_url(auth_url.as_str()));
+        this.update(cx, |this, cx| {
+            if let Some(ContextServerState::Authenticating {
+                authorization_url: stored_url,
+                ..
+            }) = this.servers.get_mut(&id)
+            {
+                *stored_url = authorization_url.clone();
+                cx.emit(ServerStatusChangedEvent {
+                    server_id: id.clone(),
+                    status: ContextServerStatus::Authenticating,
+                });
+                cx.notify();
+            }
+        })?;
 
         let callback = callback_rx
             .await
