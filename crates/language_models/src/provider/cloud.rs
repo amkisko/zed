@@ -1,12 +1,12 @@
 use ai_onboarding::YoungAccountBanner;
 use anyhow::Result;
-use client::{Client, RefreshLlmTokenListener, UserStore, global_llm_token, zed_urls};
+use client::{global_llm_token, zed_urls, Client, RefreshLlmTokenListener, UserStore};
 use cloud_api_client::LlmApiToken;
 use cloud_api_types::OrganizationId;
 use cloud_api_types::Plan;
+use futures::future::BoxFuture;
 use futures::FutureExt;
 use futures::StreamExt;
-use futures::future::BoxFuture;
 use gpui::{AnyElement, AnyView, App, AppContext, Context, Entity, Subscription, Task, TaskExt};
 use language_model::{
     AuthenticateError, IconOrSvg, LanguageModel, LanguageModelProvider, LanguageModelProviderId,
@@ -20,7 +20,7 @@ use settings::SettingsStore;
 pub use settings::ZedDotDevAvailableModel as AvailableModel;
 pub use settings::ZedDotDevAvailableProvider as AvailableProvider;
 use std::sync::Arc;
-use ui::{TintColor, prelude::*};
+use ui::{prelude::*, TintColor};
 
 const PROVIDER_ID: LanguageModelProviderId = ZED_CLOUD_PROVIDER_ID;
 const PROVIDER_NAME: LanguageModelProviderName = ZED_CLOUD_PROVIDER_NAME;
@@ -450,14 +450,14 @@ impl Render for ConfigurationView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client::{Credentials, test::make_get_authenticated_user_response};
+    use client::{test::make_get_authenticated_user_response, Credentials};
     use clock::FakeSystemClock;
     use feature_flags::FeatureFlagAppExt as _;
     use gpui::TestAppContext;
     use http_client::{FakeHttpClient, Method, Response};
     use std::sync::{
-        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
     };
 
     const TEST_USER_ID: u64 = 42;

@@ -5,16 +5,18 @@ use settings::RegisterSetting;
 
 use crate::provider::{
     anthropic::AnthropicSettings, bedrock::AmazonBedrockSettings, cloud::ZedDotDevSettings,
-    deepseek::DeepSeekSettings, google::GoogleSettings, lmstudio::LmStudioSettings,
-    mistral::MistralSettings, ollama::OllamaSettings, open_ai::OpenAiSettings,
-    open_ai_compatible::OpenAiCompatibleSettings, open_router::OpenRouterSettings,
-    opencode::OpenCodeSettings, vercel_ai_gateway::VercelAiGatewaySettings, x_ai::XAiSettings,
+    cloudflare::CloudflareSettings, deepseek::DeepSeekSettings, google::GoogleSettings,
+    lmstudio::LmStudioSettings, mistral::MistralSettings, ollama::OllamaSettings,
+    open_ai::OpenAiSettings, open_ai_compatible::OpenAiCompatibleSettings,
+    open_router::OpenRouterSettings, opencode::OpenCodeSettings,
+    vercel_ai_gateway::VercelAiGatewaySettings, x_ai::XAiSettings,
 };
 
 #[derive(Debug, RegisterSetting)]
 pub struct AllLanguageModelSettings {
     pub anthropic: AnthropicSettings,
     pub bedrock: AmazonBedrockSettings,
+    pub cloudflare: CloudflareSettings,
     pub deepseek: DeepSeekSettings,
     pub google: GoogleSettings,
     pub lmstudio: LmStudioSettings,
@@ -36,6 +38,7 @@ impl settings::Settings for AllLanguageModelSettings {
         let language_models = content.language_models.clone().unwrap();
         let anthropic = language_models.anthropic.unwrap();
         let bedrock = language_models.bedrock.unwrap();
+        let cloudflare = language_models.cloudflare.unwrap();
         let deepseek = language_models.deepseek.unwrap();
         let google = language_models.google.unwrap();
         let lmstudio = language_models.lmstudio.unwrap();
@@ -63,6 +66,11 @@ impl settings::Settings for AllLanguageModelSettings {
                 allow_global: bedrock.allow_global,
                 guardrail_identifier: bedrock.guardrail_identifier,
                 guardrail_version: bedrock.guardrail_version,
+            },
+            cloudflare: CloudflareSettings {
+                account_id: cloudflare.account_id.unwrap_or_default(),
+                api_url: cloudflare.api_url.unwrap_or_default(),
+                available_models: cloudflare.available_models.unwrap_or_default(),
             },
             deepseek: DeepSeekSettings {
                 api_url: deepseek.api_url.unwrap(),

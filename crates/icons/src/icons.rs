@@ -26,6 +26,7 @@ pub enum IconName {
     AiVercel,
     AiXAi,
     AiZed,
+    AiCloudflare,
     Archive,
     ArrowCircle,
     ArrowDown,

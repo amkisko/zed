@@ -19,3 +19,8 @@ pub const X_AI_PROVIDER_NAME: LanguageModelProviderName = LanguageModelProviderN
 pub const ZED_CLOUD_PROVIDER_ID: LanguageModelProviderId = LanguageModelProviderId::new("zed.dev");
 pub const ZED_CLOUD_PROVIDER_NAME: LanguageModelProviderName =
     LanguageModelProviderName::new("Zed");
+
+pub const CLOUDFLARE_PROVIDER_ID: LanguageModelProviderId =
+    LanguageModelProviderId::new("cloudflare");
+pub const CLOUDFLARE_PROVIDER_NAME: LanguageModelProviderName =
+    LanguageModelProviderName::new("Cloudflare");

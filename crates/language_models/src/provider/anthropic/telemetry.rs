@@ -1,8 +1,8 @@
 use anthropic::ANTHROPIC_API_URL;
-use anyhow::{Context as _, anyhow};
+use anyhow::{anyhow, Context as _};
 use gpui::BackgroundExecutor;
 use http_client::{AsyncBody, HttpClient, Method, Request as HttpRequest};
-use language_model::{ANTHROPIC_PROVIDER_ID, LanguageModel};
+use language_model::{LanguageModel, ANTHROPIC_PROVIDER_ID};
 use std::env;
 use std::sync::Arc;
 use util::ResultExt;

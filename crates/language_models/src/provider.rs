@@ -1,6 +1,7 @@
 pub mod anthropic;
 pub mod bedrock;
 pub mod cloud;
+pub mod cloudflare;
 pub mod copilot_chat;
 pub mod deepseek;
 pub mod google;

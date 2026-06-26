@@ -1,7 +1,7 @@
 use anyhow::Result;
 use convert_case::{Case, Casing};
 use credentials_provider::CredentialsProvider;
-use futures::{FutureExt, StreamExt, future::BoxFuture};
+use futures::{future::BoxFuture, FutureExt, StreamExt};
 use gpui::{AnyView, App, AsyncApp, Context, Entity, SharedString, Task, TaskExt, Window};
 use http_client::HttpClient;
 use language_model::{
@@ -12,18 +12,17 @@ use language_model::{
 };
 use menu;
 use open_ai::{
-    ResponseStreamEvent,
-    responses::{Request as ResponseRequest, StreamEvent as ResponsesStreamEvent, stream_response},
-    stream_completion,
+    responses::{stream_response, Request as ResponseRequest, StreamEvent as ResponsesStreamEvent},
+    stream_completion, ResponseStreamEvent,
 };
 use settings::{Settings, SettingsStore};
 use std::sync::Arc;
-use ui::{ElevationIndex, Tooltip, prelude::*};
+use ui::{prelude::*, ElevationIndex, Tooltip};
 use ui_input::InputField;
 use util::ResultExt;
 
 use crate::provider::open_ai::{
-    OpenAiEventMapper, OpenAiResponseEventMapper, into_open_ai, into_open_ai_response,
+    into_open_ai, into_open_ai_response, OpenAiEventMapper, OpenAiResponseEventMapper,
 };
 pub use settings::OpenAiCompatibleAvailableModel as AvailableModel;
 pub use settings::OpenAiCompatibleModelCapabilities as ModelCapabilities;

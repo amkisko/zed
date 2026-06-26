@@ -2,32 +2,32 @@ use anyhow::Result;
 use collections::BTreeMap;
 use credentials_provider::CredentialsProvider;
 use fs::Fs;
-use futures::{FutureExt, StreamExt, future::BoxFuture};
+use futures::{future::BoxFuture, FutureExt, StreamExt};
 use gpui::{AnyView, App, AsyncApp, Context, Entity, SharedString, Task, TaskExt, Window};
-use http_client::{AsyncBody, HttpClient, http};
+use http_client::{http, AsyncBody, HttpClient};
 use language_model::{
-    ApiKeyState, AuthenticateError, EnvVar, IconOrSvg, LanguageModel, LanguageModelCompletionError,
-    LanguageModelCompletionEvent, LanguageModelEffortLevel, LanguageModelId, LanguageModelName,
-    LanguageModelProvider, LanguageModelProviderId, LanguageModelProviderName,
-    LanguageModelProviderState, LanguageModelRequest, LanguageModelToolChoice, RateLimiter,
-    ReasoningEffort, env_var,
+    env_var, ApiKeyState, AuthenticateError, EnvVar, IconOrSvg, LanguageModel,
+    LanguageModelCompletionError, LanguageModelCompletionEvent, LanguageModelEffortLevel,
+    LanguageModelId, LanguageModelName, LanguageModelProvider, LanguageModelProviderId,
+    LanguageModelProviderName, LanguageModelProviderState, LanguageModelRequest,
+    LanguageModelToolChoice, RateLimiter, ReasoningEffort,
 };
-use opencode::{ApiProtocol, OPENCODE_API_URL, OpenCodeSubscription};
+use opencode::{ApiProtocol, OpenCodeSubscription, OPENCODE_API_URL};
 pub use settings::OpenCodeAvailableModel as AvailableModel;
-use settings::{Settings, SettingsStore, update_settings_file};
+use settings::{update_settings_file, Settings, SettingsStore};
 use std::sync::{Arc, LazyLock};
 use strum::IntoEnumIterator;
 use ui::{
-    Banner, ButtonLink, ConfiguredApiCard, List, ListBulletItem, Severity, Switch,
-    SwitchLabelPosition, ToggleState, prelude::*,
+    prelude::*, Banner, ButtonLink, ConfiguredApiCard, List, ListBulletItem, Severity, Switch,
+    SwitchLabelPosition, ToggleState,
 };
 use ui_input::InputField;
 use util::ResultExt;
 
-use crate::provider::anthropic::{AnthropicEventMapper, into_anthropic};
-use crate::provider::google::{GoogleEventMapper, into_google};
+use crate::provider::anthropic::{into_anthropic, AnthropicEventMapper};
+use crate::provider::google::{into_google, GoogleEventMapper};
 use crate::provider::open_ai::{
-    OpenAiEventMapper, OpenAiResponseEventMapper, into_open_ai, into_open_ai_response,
+    into_open_ai, into_open_ai_response, OpenAiEventMapper, OpenAiResponseEventMapper,
 };
 
 fn normalize_reasoning_effort(effort: &str) -> Option<ReasoningEffort> {
